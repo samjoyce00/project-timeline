@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>项目时间轴</title>
+    <!-- 允许iframe嵌入 -->
+    <meta http-equiv="X-Frame-Options" content="ALLOWALL">
+    <meta name="referrer" content="no-referrer-when-downgrade">
+    <style>
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* 应用容器 */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 头部样式 */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            z-index: 100;
+        }
+
+        .app-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .app-title h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        /* 主要内容区域 */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* 项目列表侧边栏 */
+        .projects-sidebar {
+            width: 300px;
+            background: #ffffff;
+            border-right: 1px solid #e2e8f0;
+            overflow-y: auto;
+            padding: 20px;
+            box-shadow: 1px 0 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .sidebar-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #334155;
+        }
+
+        /* 项目卡片 */
+        .project-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .project-card:hover {
+            border-color: #cbd5e1;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .project-card.active {
+            border: 2px solid #64748b;
+            box-shadow: 0 4px 12px rgba(100, 116, 139, 0.15);
+        }
+
+        .project-card h4 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #1e293b;
+        }
+
+        .project-card p {
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 12px;
+        }
+
+        .project-meta {
+            font-size: 11px;
+            color: #94a3b8;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* 项目详情区域 */
+        .project-detail {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .project-header {
+            padding: 20px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .project-header h2 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #1e293b;
+        }
+
+        .project-header p {
+            font-size: 14px;
+            color: #64748b;
+        }
+
+        /* 时间轴容器 */
+        .timeline-container {
+            flex: 1;
+            display: flex;
+            overflow-x: auto;
+            padding: 20px;
+            background: #f1f5f9;
+        }
+
+        /* 纵坐标轴 */
+        .timeline-axis {
+            width: 100px;
+            min-width: 100px;
+            height: 100%;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-right: 10px;
+            padding: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            position: sticky;
+            left: 0;
+            z-index: 10;
+        }
+
+        .axis-item {
+            font-size: 12px;
+            color: #64748b;
+            margin: 10px 0;
+            padding: 5px 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        /* 连接线SVG */
+        .connection-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .connection-line {
+            stroke: #94a3b8;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .connection-line:hover {
+            stroke: #64748b;
+            stroke-width: 3;
+        }
+
+        /* 箭头样式 */
+        .arrowhead {
+            fill: #64748b;
+            stroke: #64748b;
+            stroke-width: 1.5;
+        }
+
+        /* 泳道样式 */
+        .lane {
+            min-width: 200px;
+            min-height: 500px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin: 0 10px;
+            padding: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .lane:hover {
+            border-color: #cbd5e1;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .lane-title {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .lane-title h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: #334155;
+        }
+        
+        .lane-content {
+            position: relative;
+            width: 100%;
+            height: calc(100% - 80px);
+            min-height: 400px;
+        }
+
+        .lane-title p {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        /* 节点样式 */
+        .task-node {
+            background: #ffffff;
+            border: 2px solid #64748b;
+            border-radius: 12px;
+            width: 120px;
+            height: 40px;
+            min-width: 120px;
+            min-height: 40px;
+            padding: 8px 12px;
+            margin: 5px 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            z-index: 2;
+        }
+
+        .task-node:hover {
+            border-color: #334155;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+            transform: scale(1.1);
+        }
+
+        .task-node.dragging {
+            opacity: 0.5;
+            transform: scale(1.2);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+        }
+
+        .node-header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .node-header h4 {
+            font-size: 12px;
+            font-weight: 600;
+            margin: 0;
+            color: #1e293b;
+            line-height: 1.2;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            width: 100%;
+        }
+
+        .node-actions {
+            display: none;
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            padding: 2px;
+        }
+
+        .task-node:hover .node-actions {
+            display: flex;
+            gap: 2px;
+        }
+
+        .node-actions button {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 4px;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .node-actions button:hover {
+            background: #f1f5f9;
+            color: #334155;
+        }
+
+        .node-actions .delete-btn {
+            color: #ef4444;
+        }
+
+        .node-actions .delete-btn:hover {
+            color: #dc2626;
+            background: #fef2f2;
+        }
+
+        .node-description {
+            display: none;
+        }
+
+        .node-meta {
+            display: none;
+        }
+
+        .node-time {
+            font-size: 10px;
+            color: #64748b;
+            margin: 0;
+        }
+
+        /* 节点详情模态框 */
+        .node-tooltip {
+            position: fixed;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+            padding: 16px;
+            z-index: 1000;
+            max-width: 300px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .node-tooltip.active {
+            opacity: 1;
+        }
+
+        .tooltip-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .tooltip-header h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin: 0;
+            color: #1e293b;
+        }
+
+        .tooltip-content {
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 8px;
+        }
+
+        .tooltip-time {
+            font-size: 11px;
+            color: #94a3b8;
+        }
+
+        /* 模态框样式 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal-content {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+            padding: 30px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            transform: translateY(20px);
+            transition: transform 0.3s ease;
+        }
+
+        .modal.active .modal-content {
+            transform: translateY(0);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .modal-header h2 {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .close-btn {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            font-size: 24px;
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+
+        .close-btn:hover {
+            color: #334155;
+        }
+
+        /* 表单样式 */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #334155;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 10px 16px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            color: #1e293b;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #94a3b8;
+            box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.1);
+        }
+
+        .form-control::placeholder {
+            color: #94a3b8;
+        }
+
+        textarea.form-control {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        /* 按钮样式 */
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: #64748b;
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(100, 116, 139, 0.2);
+        }
+
+        .btn-primary:hover {
+            background: #475569;
+            box-shadow: 0 4px 12px rgba(100, 116, 139, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+            transform: translateY(-2px);
+        }
+
+        /* 底部按钮组 */
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        /* 标签页样式 */
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab-btn.active {
+            color: #64748b;
+            border-bottom-color: #64748b;
+        }
+
+        .tab-btn:hover {
+            color: #334155;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* 上传区域 */
+        .upload-area {
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            padding: 40px 20px;
+            text-align: center;
+            background: #f8fafc;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+
+        .upload-icon {
+            font-size: 32px;
+            color: #94a3b8;
+            margin-bottom: 10px;
+        }
+
+        .upload-text {
+            font-size: 16px;
+            color: #64748b;
+            margin-bottom: 5px;
+        }
+
+        .upload-hint {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        /* 附件列表 */
+        .attachments-list {
+            margin-top: 20px;
+        }
+
+        .attachment-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .attachment-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .attachment-icon {
+            font-size: 20px;
+        }
+
+        .attachment-icon.link { color: #64748b; }
+        .attachment-icon.image { color: #10b981; }
+        .attachment-icon.document { color: #3b82f6; }
+
+        .attachment-details h5 {
+            font-size: 14px;
+            font-weight: 500;
+            margin: 0 0 4px 0;
+            color: #1e293b;
+        }
+
+        .attachment-details p {
+            font-size: 12px;
+            color: #64748b;
+            margin: 0;
+        }
+
+        .attachment-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .attachment-actions button {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            font-size: 12px;
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+
+        .attachment-actions button:hover {
+            color: #334155;
+        }
+
+        .attachment-actions .delete-btn {
+            color: #ef4444;
+        }
+
+        .attachment-actions .delete-btn:hover {
+            color: #dc2626;
+        }
+
+        /* 浮动添加按钮 */
+        .add-node-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #64748b;
+            border: none;
+            color: #ffffff;
+            font-size: 24px;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(100, 116, 139, 0.3);
+            transition: all 0.3s ease;
+            z-index: 100;
+        }
+
+        .add-node-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(100, 116, 139, 0.4);
+        }
+
+        /* 选择框样式 */
+        select.form-control {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 40px;
+        }
+
+        /* 空状态样式 */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #94a3b8;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .empty-state i {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .empty-state h3 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: #64748b;
+        }
+
+        .empty-state p {
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* 时间选择器样式 */
+        .datetime-picker {
+            width: 100%;
+            padding: 10px 16px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            color: #1e293b;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .datetime-picker:focus {
+            outline: none;
+            border-color: #94a3b8;
+            box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <!-- 应用容器 -->
+    <div class="app-container">
+        <!-- 头部 -->
+        <header>
+            <div class="app-title">
+                <i class="fas fa-project-diagram"></i>
+                <h1>Project Timeline</h1>
+            </div>
+            <button class="btn btn-primary" onclick="openProjectModal()">
+                <i class="fas fa-plus"></i>
+                新建项目
+            </button>
+        </header>
+
+        <!-- 主要内容 -->
+        <div class="main-content">
+            <!-- 项目列表侧边栏 -->
+            <aside class="projects-sidebar">
+                <h3 class="sidebar-title">项目列表</h3>
+                <div id="projectsList"></div>
+            </aside>
+
+            <!-- 项目详情区域 -->
+            <main class="project-detail" id="projectDetail">
+                <!-- 连接线SVG -->
+                <svg class="connection-svg" id="connectionSvg"></svg>
+                
+                <!-- 项目头部 -->
+                <div class="project-header" id="projectHeader">
+                    <h2>选择一个项目开始</h2>
+                    <p>从左侧选择或创建一个新项目</p>
+                </div>
+
+                <!-- 时间轴容器 -->
+                <div class="timeline-container" id="timelineContainer">
+                    <div class="empty-state">
+                        <i class="fas fa-folder-open"></i>
+                        <h3>暂无项目</h3>
+                        <p>创建一个新项目开始管理您的需求变更</p>
+                        <button class="btn btn-primary" onclick="openProjectModal()">
+                            <i class="fas fa-plus"></i>
+                            新建项目
+                        </button>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 新建项目模态框 -->
+    <div class="modal" id="projectModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>新建项目</h2>
+                <button class="close-btn" onclick="closeProjectModal()">&times;</button>
+            </div>
+            <form id="projectForm">
+                <div class="form-group">
+                    <label for="projectName">项目名称</label>
+                    <input type="text" id="projectName" class="form-control" placeholder="请输入项目名称" required>
+                </div>
+                <div class="form-group">
+                    <label for="projectDescription">项目描述</label>
+                    <textarea id="projectDescription" class="form-control" placeholder="请输入项目描述" rows="3"></textarea>
+                </div>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-secondary" onclick="closeProjectModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">创建项目</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 新建节点模态框 -->
+    <div class="modal" id="nodeModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="nodeModalTitle">新建节点</h2>
+                <button class="close-btn" onclick="closeNodeModal()">&times;</button>
+            </div>
+            <div>
+                <!-- 标签页 -->
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="basic" onclick="switchTab('basic')">基本信息</button>
+                    <button class="tab-btn" data-tab="attachments" onclick="switchTab('attachments')">附件</button>
+                </div>
+
+                <!-- 基本信息表单 -->
+                <div class="tab-content active" id="basicTab">
+                    <form id="nodeForm">
+                        <div class="form-group">
+                            <label for="nodeTitle">节点标题</label>
+                            <input type="text" id="nodeTitle" class="form-control" placeholder="请输入节点标题" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="nodeDescription">节点描述</label>
+                            <textarea id="nodeDescription" class="form-control" placeholder="请输入节点描述" rows="3"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="nodeDate">发生时间</label>
+                            <input type="datetime-local" id="nodeDate" class="datetime-picker" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="nodePhase">所属阶段</label>
+                            <select id="nodePhase" class="form-control" required>
+                                <option value="phase-1">概念提报</option>
+                                <option value="phase-2">结构设计</option>
+                                <option value="phase-3">3D样品提供</option>
+                                <option value="phase-4">设备初步评估</option>
+                                <option value="phase-5">提供技术图纸</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="nodePrevious">前置节点</label>
+                            <select id="nodePrevious" class="form-control">
+                                <option value="">无前置节点</option>
+                            </select>
+                        </div>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-secondary" onclick="closeNodeModal()">取消</button>
+                            <button type="submit" class="btn btn-primary">确定</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- 附件表单 -->
+                <div class="tab-content" id="attachmentsTab">
+                    <!-- 上传区域 -->
+                    <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                        <input type="file" id="fileInput" style="display: none;" multiple onchange="handleFileUpload(event)">
+                        <div class="upload-icon">
+                            <i class="fas fa-plus"></i>
+                        </div>
+                        <div class="upload-text">点击或拖拽文件到此处上传</div>
+                        <div class="upload-hint">支持图片、文档等格式</div>
+                    </div>
+
+                    <!-- 添加链接 -->
+                    <div style="margin-top: 20px;">
+                        <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600;">添加链接</label>
+                        <div style="display: flex; gap: 10px;">
+                            <input type="text" id="linkInput" class="form-control" placeholder="输入链接地址" onkeypress="handleLinkEnter(event)">
+                            <button class="btn btn-primary" onclick="handleLinkAdd()">
+                                <i class="fas fa-link"></i>
+                                添加
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 附件列表 -->
+                    <div class="attachments-list" id="attachmentsList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加节点浮动按钮 -->
+    <button class="add-node-btn" id="addNodeBtn" onclick="openNodeModal()" style="display: none;">
+        <i class="fas fa-plus-circle"></i>
+    </button>
+    
+    <!-- 节点悬浮提示框 -->
+    <div class="node-tooltip" id="nodeTooltip">
+        <div class="tooltip-header">
+            <h3 id="tooltipTitle"></h3>
+        </div>
+        <div class="tooltip-content" id="tooltipContent"></div>
+        <div class="tooltip-time" id="tooltipTime"></div>
+    </div>
+
+    <!-- Font Awesome 图标 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+
+    <!-- 应用脚本 -->
+    <script>
+        // 数据模型
+        let projects = [];
+        let currentProjectId = null;
+        let currentNode = null;
+        let nodeAttachments = [];
+
+        // 默认项目阶段
+        const defaultPhases = [
+            { id: 'phase-1', name: '概念提报', color: '#64d2ff' },
+            { id: 'phase-2', name: '结构设计', color: '#ff64d2' },
+            { id: 'phase-3', name: '3D样品提供', color: '#64ffd2' },
+            { id: 'phase-4', name: '设备初步评估', color: '#ffd264' },
+            { id: 'phase-5', name: '提供技术图纸', color: '#d264ff' }
+        ];
+
+        // 初始化应用
+        function initApp() {
+            // 从localStorage加载数据
+            loadData();
+            // 渲染项目列表
+            renderProjectsList();
+        }
+
+        // 从localStorage加载数据
+        function loadData() {
+            const savedProjects = localStorage.getItem('projects');
+            if (savedProjects) {
+                projects = JSON.parse(savedProjects);
+            } else {
+                // 创建默认项目
+                const defaultProject = {
+                    id: generateId(),
+                    name: '示例项目',
+                    description: '这是一个示例项目，展示需求变更和完成情况的时间线',
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                    nodes: [],
+                    phases: defaultPhases
+                };
+                projects = [defaultProject];
+                saveData();
+            }
+        }
+
+        // 保存数据到localStorage
+        function saveData() {
+            localStorage.setItem('projects', JSON.stringify(projects));
+        }
+
+        // 生成唯一ID
+        function generateId() {
+            return 'id-' + Math.random().toString(36).substring(2, 9);
+        }
+
+        // 渲染项目列表
+        function renderProjectsList() {
+            const projectsList = document.getElementById('projectsList');
+            projectsList.innerHTML = '';
+
+            projects.forEach(project => {
+                const projectCard = document.createElement('div');
+                projectCard.className = `project-card ${project.id === currentProjectId ? 'active' : ''}`;
+                projectCard.innerHTML = `
+                    <h4>${project.name}</h4>
+                    <p>${project.description}</p>
+                    <div class="project-meta">
+                        <span>创建于: ${new Date(project.createdAt).toLocaleDateString()}</span>
+                        <span>节点数: ${project.nodes.length}</span>
+                    </div>
+                `;
+                projectCard.onclick = () => selectProject(project.id);
+                projectsList.appendChild(projectCard);
+            });
+        }
+
+        // 选择项目
+        function selectProject(projectId) {
+            currentProjectId = projectId;
+            renderProjectsList();
+            renderProjectDetail();
+        }
+
+        // 渲染项目详情
+        function renderProjectDetail() {
+            const currentProject = projects.find(p => p.id === currentProjectId);
+            if (!currentProject) return;
+
+            // 更新项目头部
+            const projectHeader = document.getElementById('projectHeader');
+            projectHeader.innerHTML = `
+                <h2>${currentProject.name}</h2>
+                <p>${currentProject.description}</p>
+            `;
+
+            // 更新时间轴容器
+            const timelineContainer = document.getElementById('timelineContainer');
+            timelineContainer.innerHTML = '';
+
+            // 创建泳道
+            currentProject.phases.forEach(phase => {
+                const lane = document.createElement('div');
+                lane.className = 'lane';
+                lane.draggable = false;
+                lane.id = `lane-${phase.id}`;
+                
+                // 获取当前阶段的节点，按时间排序
+                const phaseNodes = currentProject.nodes.filter(n => n.phaseId === phase.id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+                
+                lane.innerHTML = `
+                    <div class="lane-title">
+                        <h3>${phase.name}</h3>
+                        <p>${phaseNodes.length} 个节点</p>
+                    </div>
+                    <div class="lane-content" id="laneContent-${phase.id}"></div>
+                `;
+                
+                timelineContainer.appendChild(lane);
+            });
+
+            // 渲染节点
+            renderNodes();
+            
+            // 渲染连接线
+            renderConnections();
+            
+            // 渲染纵坐标轴
+            renderTimelineAxis();
+            
+            // 显示添加节点按钮
+            document.getElementById('addNodeBtn').style.display = 'block';
+        }
+
+        // 渲染纵坐标轴
+        function renderTimelineAxis() {
+            const currentProject = projects.find(p => p.id === currentProjectId);
+            if (!currentProject || currentProject.nodes.length === 0) return;
+
+            // 清空现有坐标轴
+            const timelineContainer = document.getElementById('timelineContainer');
+            const existingAxis = timelineContainer.querySelector('.timeline-axis');
+            if (existingAxis) {
+                existingAxis.remove();
+            }
+
+            // 创建坐标轴容器
+            const axisContainer = document.createElement('div');
+            axisContainer.className = 'timeline-axis';
+            axisContainer.style.position = 'relative';
+            
+            // 按时间排序节点
+            const sortedNodes = [...currentProject.nodes].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+            
+            // 计算节点位置（与renderNodes使用相同的逻辑）
+            const nodeSpacing = 50;
+            const totalHeight = sortedNodes.length * nodeSpacing;
+            
+            // 设置坐标轴高度
+            axisContainer.style.height = `${totalHeight}px`;
+            
+            // 渲染时间轴项
+            sortedNodes.forEach((node, index) => {
+                const axisItem = document.createElement('div');
+                axisItem.className = 'axis-item';
+                
+                // 设置绝对定位，确保与节点对齐
+                const nodeTop = index * nodeSpacing;
+                axisItem.style.position = 'absolute';
+                axisItem.style.top = `${nodeTop}px`;
+                axisItem.style.left = '0';
+                axisItem.style.right = '0';
+                axisItem.style.textAlign = 'center';
+                axisItem.style.transform = 'translateY(-50%)';
+                axisItem.style.padding = '0';
+                axisItem.style.margin = '0';
+                axisItem.style.borderBottom = '1px dashed #e2e8f0';
+                axisItem.style.height = '40px';
+                axisItem.style.display = 'flex';
+                axisItem.style.alignItems = 'center';
+                axisItem.style.justifyContent = 'center';
+                axisItem.style.fontSize = '11px';
+                axisItem.style.color = '#64748b';
+                
+                // 格式化时间显示
+                const nodeDate = new Date(node.createdAt);
+                const formattedDate = nodeDate.toLocaleString('zh-CN', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                
+                axisItem.textContent = formattedDate;
+                axisContainer.appendChild(axisItem);
+            });
+            
+            // 添加到时间轴容器的最前面
+            timelineContainer.insertBefore(axisContainer, timelineContainer.firstChild);
+        }
+
+        // 渲染节点
+        function renderNodes() {
+            const currentProject = projects.find(p => p.id === currentProjectId);
+            if (!currentProject) return;
+
+            // 清空所有泳道内容
+            currentProject.phases.forEach(phase => {
+                document.getElementById(`laneContent-${phase.id}`).innerHTML = '';
+            });
+
+            // 按时间排序所有节点
+            const sortedNodes = [...currentProject.nodes].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+            // 计算节点位置（按时间顺序垂直排列）
+            const nodeSpacing = 50; // 节点垂直间距
+            const nodesPerLane = Math.ceil(sortedNodes.length / currentProject.phases.length);
+            const totalHeight = sortedNodes.length * nodeSpacing;
+
+            // 设置容器高度
+            currentProject.phases.forEach(phase => {
+                const laneContent = document.getElementById(`laneContent-${phase.id}`);
+                laneContent.style.height = `${totalHeight}px`;
+            });
+
+            // 渲染节点
+            sortedNodes.forEach((node, index) => {
+                const nodeElement = document.createElement('div');
+                nodeElement.className = 'task-node';
+                nodeElement.draggable = true;
+                nodeElement.id = `node-${node.id}`;
+                nodeElement.dataset.nodeId = node.id;
+                nodeElement.dataset.phaseId = node.phaseId;
+                
+                // 设置绝对定位
+                nodeElement.style.position = 'absolute';
+                nodeElement.style.top = `${index * nodeSpacing}px`;
+                nodeElement.style.left = '50%';
+                nodeElement.style.transform = 'translateX(-50%)';
+                
+                nodeElement.innerHTML = `
+                    <div class="node-header">
+                        <h4>${node.title}</h4>
+                        <div class="node-actions">
+                            <button onclick="editNode('${node.id}')"><i class="fas fa-edit"></i></button>
+                            <button class="delete-btn" onclick="deleteNode('${node.id}')"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                    <div class="node-description" style="display: none;">${node.description}</div>
+                `;
+                
+                // 添加拖拽事件
+                nodeElement.addEventListener('dragstart', handleDragStart);
+                nodeElement.addEventListener('dragend', handleDragEnd);
+                
+                // 点击节点查看详情
+                nodeElement.addEventListener('click', (e) => {
+                    if (!e.target.closest('.node-actions')) {
+                        viewNode(node.id);
+                    }
+                });
+                
+                // 添加悬停事件
+                nodeElement.addEventListener('mouseenter', (e) => {
+                    showTooltip(e, node);
+                });
+                
+                nodeElement.addEventListener('mouseleave', () => {
+                    hideTooltip();
+                });
+                
+                // 添加到对应泳道
+                const laneContent = document.getElementById(`laneContent-${node.phaseId}`);
+                laneContent.appendChild(nodeElement);
+            });
+
+            // 添加放置事件
+            currentProject.phases.forEach(phase => {
+                const laneContent = document.getElementById(`laneContent-${phase.id}`);
+                laneContent.addEventListener('dragover', handleDragOver);
+                laneContent.addEventListener('drop', handleDrop);
+            });
+        }
+
+        // 渲染连接线
+        function renderConnections() {
+            const currentProject = projects.find(p => p.id === currentProjectId);
+            if (!currentProject) return;
+
+            const svg = document.getElementById('connectionSvg');
+            svg.innerHTML = '';
+
+            // 添加箭头标记定义
+            const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+            
+            // 更精细的箭头定义
+            const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+            marker.setAttribute('id', 'arrowhead');
+            marker.setAttribute('markerWidth', '8');
+            marker.setAttribute('markerHeight', '8');
+            marker.setAttribute('refX', '7');
+            marker.setAttribute('refY', '4');
+            marker.setAttribute('orient', 'auto-start-reverse');
+            marker.setAttribute('fill', '#64748b');
+            
+            // 创建箭头路径
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', 'M 0 0 L 8 4 L 0 8 z');
+            path.setAttribute('fill', '#64748b');
+            path.setAttribute('stroke', '#64748b');
+            path.setAttribute('stroke-width', '1');
+            marker.appendChild(path);
+            defs.appendChild(marker);
+            svg.appendChild(defs);
+
+            // 绘制连接线
+            currentProject.nodes.forEach(node => {
+                node.nextNodeIds.forEach(nextId => {
+                    const nextNode = currentProject.nodes.find(n => n.id === nextId);
+                    if (!nextNode) return;
+
+                    // 获取节点位置
+                    const fromNodeElement = document.getElementById(`node-${node.id}`);
+                    const toNodeElement = document.getElementById(`node-${nextId}`);
+                    if (!fromNodeElement || !toNodeElement) return;
+
+                    const fromRect = fromNodeElement.getBoundingClientRect();
+                    const toRect = toNodeElement.getBoundingClientRect();
+                    const containerRect = document.getElementById('projectDetail').getBoundingClientRect();
+
+                    // 计算节点中心位置
+                    const fromCenterX = fromRect.left - containerRect.left + fromRect.width / 2;
+                    const fromCenterY = fromRect.top - containerRect.top + fromRect.height / 2;
+                    const toCenterX = toRect.left - containerRect.left + toRect.width / 2;
+                    const toCenterY = toRect.top - containerRect.top + toRect.height / 2;
+                    
+                    // 计算节点尺寸
+                    const fromHalfWidth = fromRect.width / 2;
+                    const fromHalfHeight = fromRect.height / 2;
+                    const toHalfWidth = toRect.width / 2;
+                    const toHalfHeight = toRect.height / 2;
+                    
+                    // 计算连接线角度
+                    const angle = Math.atan2(toCenterY - fromCenterY, toCenterX - fromCenterX);
+                    
+                    // 计算起始点（长方形节点边缘）
+                    let fromX, fromY;
+                    if (Math.abs(Math.cos(angle)) * fromHalfWidth > Math.abs(Math.sin(angle)) * fromHalfHeight) {
+                        // 从左右边缘伸出
+                        fromX = fromCenterX + Math.sign(Math.cos(angle)) * fromHalfWidth;
+                        fromY = fromCenterY + Math.tan(angle) * Math.sign(Math.cos(angle)) * fromHalfWidth;
+                    } else {
+                        // 从上下边缘伸出
+                        fromY = fromCenterY + Math.sign(Math.sin(angle)) * fromHalfHeight;
+                        fromX = fromCenterX + Math.sign(Math.sin(angle)) * fromHalfHeight / Math.tan(angle);
+                    }
+                    
+                    // 计算结束点（目标长方形节点边缘）
+                    let toX, toY;
+                    const toAngle = Math.atan2(fromCenterY - toCenterY, fromCenterX - toCenterX);
+                    if (Math.abs(Math.cos(toAngle)) * toHalfWidth > Math.abs(Math.sin(toAngle)) * toHalfHeight) {
+                        // 从左右边缘进入
+                        toX = toCenterX + Math.sign(Math.cos(toAngle)) * toHalfWidth;
+                        toY = toCenterY + Math.tan(toAngle) * Math.sign(Math.cos(toAngle)) * toHalfWidth;
+                    } else {
+                        // 从上下边缘进入
+                        toY = toCenterY + Math.sign(Math.sin(toAngle)) * toHalfHeight;
+                        toX = toCenterX + Math.sign(Math.sin(toAngle)) * toHalfHeight / Math.tan(toAngle);
+                    }
+
+                    // 创建连接线，添加箭头
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', fromX.toString());
+                    line.setAttribute('y1', fromY.toString());
+                    line.setAttribute('x2', toX.toString());
+                    line.setAttribute('y2', toY.toString());
+                    line.setAttribute('class', 'connection-line');
+                    line.setAttribute('marker-end', 'url(#arrowhead)');
+                    line.setAttribute('stroke-width', '1.5');
+                    svg.appendChild(line);
+                });
+            });
+        }
+
+        // 拖拽开始事件
+        function handleDragStart(e) {
+            e.dataTransfer.setData('text/plain', e.target.dataset.nodeId);
+            e.target.classList.add('dragging');
+        }
+
+        // 拖拽结束事件
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+        }
+
+        // 拖拽经过事件
+        function handleDragOver(e) {
+            e.preventDefault();
+        }
+
+        // 放置事件
+        function handleDrop(e) {
+            e.preventDefault();
+            const nodeId = e.dataTransfer.getData('text/plain');
+            const phaseId = e.currentTarget.id.replace('laneContent-', '');
+            
+            // 更新节点阶段
+            updateNodePhase(nodeId, phaseId);
+        }
+
+        // 更新节点阶段
+        function updateNodePhase(nodeId, phaseId) {
+            const currentProject = projects.find(p => p.id === currentProjectId);
+            if (!currentProject) return;
+
+            const nodeIndex = currentProject.nodes.findIndex(n => n.id === nodeId);
+            if (nodeIndex === -1) return;
+
+            const node = currentProject.nodes[nodeIndex];
+            const oldPhaseId = node.phaseId;
+            
+            // 如果阶段没有变化，不做处理
+            if (oldPhaseId === phaseId) return;
+
+            // 更新节点阶段和位置
+            node.phaseId = phaseId;
+            node.position = currentProject.nodes.filter(n => n.phaseId === phaseId).length;
+            
+            // 更新原阶段中节点的位置
+            currentProject.nodes.forEach(n => {
+                if (n.phaseId === oldPhaseId && n.position > node.position) {
+                    n.position -= 1;
+                }
+            });
+
+            // 更新节点位置
+            currentProject.nodes.forEach(n => {
+                if (n.phaseId === phaseId && n.id !== nodeId && n.position >= node.position) {
+                    n.position += 1;
+                }
+            });
+
+            // 更新项目
+            currentProject.updatedAt = new Date().toISOString();
+            saveData();
+            
+            // 重新渲染
+            renderNodes();
+            renderConnections();
+        }
+
+        // 打开新建项目模态框
+        function openProjectModal() {
+            document.getElementById('projectModal').classList.add('active');
+            document.getElementById('projectName').focus();
+        }
+
+        // 关闭新建项目模态框
+        function closeProjectModal() {
+            document.getElementById('projectModal').classList.remove('active');
+            document.getElementById('projectForm').reset();
+        }
+
+        // 处理新建项目表单提交
+        document.getElementById('projectForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('projectName').value;
+            const description = document.getElementById('projectDescription').value;
+
+            const newProject = {
+                id: generateId(),
+                name,
+                description,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+                nodes: [],
+                phases: defaultPhases
+            };
+
+            projects.push(newProject);
+            saveData();
+            closeProjectModal();
+            renderProjectsList();
+            selectProject(newProject.id);
+        });
+
+        // 打开节点模态框
+        function openNodeModal(nodeId = null) {
+            const modalTitle = document.getElementById('nodeModalTitle');
+            const nodeForm = document.getElementById('nodeForm');
+            const nodePrevious = document.getElementById('nodePrevious');
+            
+            // 清空附件
+            nodeAttachments = [];
+            renderAttachmentsList();
+            
+            if (nodeId) {
+                // 编辑节点
+                modalTitle.textContent = '编辑节点';
+                const currentProject = projects.find(p => p.id === currentProjectId);
+                const node = currentProject?.nodes.find(n => n.id === nodeId);
+                if (node) {
+                    currentNode = node;
+                    document.getElementById('nodeTitle').value = node.title;
+                    document.getElementById('nodeDescription').value = node.description;
+                    // 设置节点时间
+                    const nodeDate = new Date(node.createdAt);
+                    const formattedDate = nodeDate.toISOString().slice(0, 16); // YYYY-MM-DDTHH:mm
+                    document.getElementById('nodeDate').value = formattedDate;
+                    document.getElementById('nodePhase').value = node.phaseId;
+                    nodeAttachments = [...node.attachments];
+                    renderAttachmentsList();
+                }
+            } else {
+                // 新建节点
+                modalTitle.textContent = '新建节点';
+                nodeForm.reset();
+                // 设置默认时间为当前时间
+                const now = new Date();
+                const formattedNow = now.toISOString().slice(0, 16); // YYYY-MM-DDTHH:mm
+                document.getElementById('nodeDate').value = formattedNow;
+                currentNode = null;
+            }
+            
+            // 填充前置节点选项
+            nodePrevious.innerHTML = '<option value="">无前置节点</option>';
+            const currentProject = projects.find(p => p.id === currentProjectId);
+            currentProject?.nodes.forEach(node => {
+                const option = document.createElement('option');
+                option.value = node.id;
+                option.textContent = `${node.title} (${currentProject.phases.find(p => p.id === node.phaseId)?.name})`;
+                nodePrevious.appendChild(option);
+            });
+            
+            document.getElementById('nodeModal').classList.add('active');
+            document.getElementById('nodeTitle').focus();
+        }
+
+        // 关闭节点模态框
+        function closeNodeModal() {
+            document.getElementById('nodeModal').classList.remove('active');
+            document.getElementById('nodeForm').reset();
+            currentNode = null;
+            nodeAttachments = [];
+        }
+
+        // 切换标签页
+        function switchTab(tabName) {
+            // 移除所有激活状态
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            // 添加当前激活状态
+            document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+            document.getElementById(`${tabName}Tab`).classList.add('active');
+        }
+
+        // 处理文件上传
+        function handleFileUpload(event) {
+            const files = event.target.files;
+            for (const file of files) {
+                const attachment = {
+                    id: generateId(),
+                    name: file.name,
+                    type: file.type.startsWith('image') ? 'image' : 'document',
+                    url: URL.createObjectURL(file),
+                    createdAt: new Date().toISOString()
+                };
+                nodeAttachments.push(attachment);
+            }
+            renderAttachmentsList();
+            event.target.value = ''; // 清空文件输入
+        }
+
+        // 处理链接添加
+        function handleLinkAdd() {
+            const linkInput = document.getElementById('linkInput');
+            const url = linkInput.value.trim();
+            if (url) {
+                const attachment = {
+                    id: generateId(),
+                    name: url.split('/').pop() || '链接',
+                    type: 'link',
+                    url: url,
+                    createdAt: new Date().toISOString()
+                };
+                nodeAttachments.push(attachment);
+                renderAttachmentsList();
+                linkInput.value = '';
+            }
+        }
+
+        // 处理链接回车
+        function handleLinkEnter(event) {
+            if (event.key === 'Enter') {
+                handleLinkAdd();
+            }
+        }
+
+        // 渲染附件列表
+        function renderAttachmentsList() {
+            const attachmentsList = document.getElementById('attachmentsList');
+            attachmentsList.innerHTML = '';
+
+            nodeAttachments.forEach(attachment => {
+                const attachmentItem = document.createElement('div');
+                attachmentItem.className = 'attachment-item';
+                attachmentItem.innerHTML = `
+                    <div class="attachment-info">
+                        <i class="fas fa-${attachment.type === 'link' ? 'link' : attachment.type === 'image' ? 'image' : 'file-alt'} attachment-icon ${attachment.type}"></i>
+                        <div class="attachment-details">
+                            <h5>${attachment.name}</h5>
+                            <p>${new Date(attachment.createdAt).toLocaleString()}</p>
+                        </div>
+                    </div>
+                    <div class="attachment-actions">
+                        <button onclick="openAttachment('${attachment.url}')">
+                            <i class="fas fa-external-link-alt"></i>
+                            打开
+                        </button>
+                        <button class="delete-btn" onclick="deleteAttachment('${attachment.id}')">
+                            <i class="fas fa-trash"></i>
+                            删除
+                        </button>
+                    </div>
+                `;
+                attachmentsList.appendChild(attachmentItem);
+            });
+        }
+
+        // 打开附件
+        function openAttachment(url) {
+            window.open(url, '_blank', 'noopener noreferrer');
+        }
+
+        // 删除附件
+        function deleteAttachment(attachmentId) {
+            nodeAttachments = nodeAttachments.filter(a => a.id !== attachmentId);
+            renderAttachmentsList();
+        }
+
+        // 处理节点表单提交
+        document.getElementById('nodeForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const title = document.getElementById('nodeTitle').value;
+            const description = document.getElementById('nodeDescription').value;
+            const nodeDate = document.getElementById('nodeDate').value;
+            const phaseId = document.getElementById('nodePhase').value;
+            const previousNodeId = document.getElementById('nodePrevious').value;
+            
+            // 转换为ISO格式的日期
+            const createdAt = new Date(nodeDate).toISOString();
+            
+            const currentProject = projects.find(p => p.id === currentProjectId);
+            if (!currentProject) return;
+
+            if (currentNode) {
+                // 更新节点
+                const nodeIndex = currentProject.nodes.findIndex(n => n.id === currentNode.id);
+                if (nodeIndex !== -1) {
+                    const node = currentProject.nodes[nodeIndex];
+                    node.title = title;
+                    node.description = description;
+                    node.createdAt = createdAt; // 更新为用户选择的时间
+                    node.phaseId = phaseId;
+                    node.attachments = [...nodeAttachments];
+                    node.updatedAt = new Date().toISOString();
+                    
+                    // 更新前置节点关系
+                    if (node.previousNodeId !== previousNodeId) {
+                        // 移除旧的前置节点关系
+                        if (node.previousNodeId) {
+                            const oldPrevNode = currentProject.nodes.find(n => n.id === node.previousNodeId);
+                            if (oldPrevNode) {
+                                oldPrevNode.nextNodeIds = oldPrevNode.nextNodeIds.filter(id => id !== node.id);
+                            }
+                        }
+                        
+                        // 添加新的前置节点关系
+                        node.previousNodeId = previousNodeId;
+                        if (previousNodeId) {
+                            const newPrevNode = currentProject.nodes.find(n => n.id === previousNodeId);
+                            if (newPrevNode && !newPrevNode.nextNodeIds.includes(node.id)) {
+                                newPrevNode.nextNodeIds.push(node.id);
+                            }
+                        }
+                    }
+                }
+            } else {
+                // 新建节点
+                const node = {
+                    id: generateId(),
+                    title,
+                    description,
+                    phaseId,
+                    createdAt: createdAt, // 使用用户选择的时间
+                    updatedAt: new Date().toISOString(),
+                    attachments: [...nodeAttachments],
+                    previousNodeId: previousNodeId || undefined,
+                    nextNodeIds: [],
+                    position: currentProject.nodes.filter(n => n.phaseId === phaseId).length
+                };
+                
+                currentProject.nodes.push(node);
+                
+                // 更新前置节点的nextNodeIds
+                if (previousNodeId) {
+                    const prevNode = currentProject.nodes.find(n => n.id === previousNodeId);
+                    if (prevNode) {
+                        prevNode.nextNodeIds.push(node.id);
+                    }
+                }
+            }
+            
+            // 更新项目
+            currentProject.updatedAt = new Date().toISOString();
+            saveData();
+            closeNodeModal();
+            renderNodes();
+            renderConnections();
+            renderTimelineAxis(); // 重新渲染纵坐标轴
+        });
+
+        // 编辑节点
+        function editNode(nodeId) {
+            openNodeModal(nodeId);
+        }
+
+        // 查看节点
+        function viewNode(nodeId) {
+            openNodeModal(nodeId);
+        }
+
+        // 删除节点
+        function deleteNode(nodeId) {
+            if (!confirm('确定要删除这个节点吗？')) return;
+            
+            const currentProject = projects.find(p => p.id === currentProjectId);
+            if (!currentProject) return;
+            
+            const nodeIndex = currentProject.nodes.findIndex(n => n.id === nodeId);
+            if (nodeIndex === -1) return;
+            
+            const node = currentProject.nodes[nodeIndex];
+            const oldPhaseId = node.phaseId;
+            
+            // 更新前置节点的nextNodeIds
+            if (node.previousNodeId) {
+                const prevNode = currentProject.nodes.find(n => n.id === node.previousNodeId);
+                if (prevNode) {
+                    prevNode.nextNodeIds = prevNode.nextNodeIds.filter(id => id !== node.id);
+                }
+            }
+            
+            // 更新后续节点的previousNodeId
+            node.nextNodeIds.forEach(nextId => {
+                const nextNode = currentProject.nodes.find(n => n.id === nextId);
+                if (nextNode) {
+                    nextNode.previousNodeId = node.previousNodeId;
+                }
+            });
+            
+            // 移除节点
+            currentProject.nodes.splice(nodeIndex, 1);
+            
+            // 更新原阶段中节点的位置
+            currentProject.nodes.forEach(n => {
+                if (n.phaseId === oldPhaseId && n.position > node.position) {
+                    n.position -= 1;
+                }
+            });
+            
+            // 更新项目
+            currentProject.updatedAt = new Date().toISOString();
+            saveData();
+            
+            renderNodes();
+            renderConnections();
+        }
+
+        // 显示节点悬浮提示
+        function showTooltip(event, node) {
+            const tooltip = document.getElementById('nodeTooltip');
+            const tooltipTitle = document.getElementById('tooltipTitle');
+            const tooltipContent = document.getElementById('tooltipContent');
+            const tooltipTime = document.getElementById('tooltipTime');
+            
+            // 设置提示内容
+            tooltipTitle.textContent = node.title;
+            tooltipContent.textContent = node.description || '无描述';
+            tooltipTime.textContent = `发生时间: ${new Date(node.createdAt).toLocaleString('zh-CN')}`;
+            
+            // 设置提示位置
+            const rect = event.target.getBoundingClientRect();
+            const tooltipRect = tooltip.getBoundingClientRect();
+            
+            let left = rect.left + rect.width / 2 - tooltipRect.width / 2;
+            let top = rect.top - tooltipRect.height - 10;
+            
+            // 调整位置避免溢出
+            if (left < 0) left = 10;
+            if (left + tooltipRect.width > window.innerWidth) left = window.innerWidth - tooltipRect.width - 10;
+            if (top < 0) top = rect.bottom + 10;
+            
+            tooltip.style.left = `${left}px`;
+            tooltip.style.top = `${top}px`;
+            tooltip.classList.add('active');
+        }
+        
+        // 隐藏节点悬浮提示
+        function hideTooltip() {
+            const tooltip = document.getElementById('nodeTooltip');
+            tooltip.classList.remove('active');
+        }
+        
+        // 初始化应用
+        initApp();
+    </script>
+</body>
+</html>
